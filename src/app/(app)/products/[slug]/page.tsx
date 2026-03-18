@@ -4,15 +4,55 @@ import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { GridTileImage } from '@/components/Grid/tile'
 import { Gallery } from '@/components/product/Gallery'
 import { ProductDescription } from '@/components/product/ProductDescription'
-import configPromise from '@payload-config'
-import { getPayload } from 'payload'
-import { draftMode } from 'next/headers'
-import Link from 'next/link'
-import { notFound } from 'next/navigation'
-import React, { Suspense } from 'react'
 import { Button } from '@/components/ui/button'
+import productHatImage from '@/endpoints/seed/hat-logo.png'
+import productWhiteTeeImage from '@/endpoints/seed/tshirt-white.png'
+import configPromise from '@payload-config'
 import { ChevronLeftIcon } from 'lucide-react'
 import { Metadata } from 'next'
+import { draftMode } from 'next/headers'
+import Image, { type StaticImageData } from 'next/image'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { getPayload } from 'payload'
+import React, { Suspense } from 'react'
+
+type FallbackProduct = {
+  slug: string
+  title: string
+  description: string
+  longDescription: string
+  priceLabel: string
+  image: StaticImageData
+  highlights: string[]
+}
+
+const fallbackProducts: Record<string, FallbackProduct> = {
+  hat: {
+    slug: 'hat',
+    title: 'Classic Hat',
+    description: 'A simple branded cap example that matches the template storefront aesthetic.',
+    longDescription:
+      'This fallback product page is shown when the database has not been seeded yet. Once you run the template seed, the real Payload product document for `hat` will automatically take over this route.',
+    priceLabel: '$28',
+    image: productHatImage,
+    highlights: ['Adjustable fit', 'Lightweight everyday wear', 'Template fallback example'],
+  },
+  tshirt: {
+    slug: 'tshirt',
+    title: 'Logo T-Shirt',
+    description: 'A clean apparel example page for the seeded `tshirt` route in this framework.',
+    longDescription:
+      'This fallback page keeps the example links working even before your Payload data is seeded. After seeding, the full product document with variants, gallery, and related products will render here instead.',
+    priceLabel: '$34',
+    image: productWhiteTeeImage,
+    highlights: [
+      'Soft everyday fabric',
+      'Designed for storefront demos',
+      'Will be replaced by seeded data',
+    ],
+  },
+}
 
 type Args = {
   params: Promise<{
@@ -23,8 +63,16 @@ type Args = {
 export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const { slug } = await params
   const product = await queryProductBySlug({ slug })
+  const fallbackProduct = getFallbackProduct(slug)
 
-  if (!product) return notFound()
+  if (!product && !fallbackProduct) return notFound()
+
+  if (!product && fallbackProduct) {
+    return {
+      description: fallbackProduct.description,
+      title: fallbackProduct.title,
+    }
+  }
 
   const gallery = product.gallery?.filter((item) => typeof item.image === 'object') || []
 
@@ -62,6 +110,11 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
 export default async function ProductPage({ params }: Args) {
   const { slug } = await params
   const product = await queryProductBySlug({ slug })
+  const fallbackProduct = getFallbackProduct(slug)
+
+  if (!product && fallbackProduct) {
+    return <FallbackProductPage product={fallbackProduct} />
+  }
 
   if (!product) return notFound()
 
@@ -180,6 +233,69 @@ function RelatedProducts({ products }: { products: Product[] }) {
       </ul>
     </div>
   )
+}
+
+function FallbackProductPage({ product }: { product: FallbackProduct }) {
+  return (
+    <div className="container pt-8 pb-8">
+      <Button asChild className="mb-4" variant="ghost">
+        <Link href="/shop">
+          <ChevronLeftIcon />
+          All products
+        </Link>
+      </Button>
+
+      <div className="flex flex-col gap-12 rounded-lg border bg-primary-foreground p-8 md:py-12 lg:flex-row lg:gap-8">
+        <div className="basis-full lg:basis-1/2">
+          <div className="relative aspect-square overflow-hidden rounded-2xl border bg-card">
+            <Image
+              alt={product.title}
+              className="object-contain p-10"
+              fill
+              priority
+              src={product.image}
+            />
+          </div>
+        </div>
+
+        <div className="basis-full lg:basis-1/2">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary/60">
+            Example product page
+          </p>
+          <h1 className="mt-4 text-4xl font-semibold tracking-tight">{product.title}</h1>
+          <p className="mt-4 text-xl font-medium text-primary/70">{product.priceLabel}</p>
+          <p className="mt-6 text-base leading-7 text-muted-foreground">{product.description}</p>
+          <p className="mt-4 text-base leading-7 text-muted-foreground">
+            {product.longDescription}
+          </p>
+
+          <ul className="mt-8 space-y-3">
+            {product.highlights.map((highlight) => (
+              <li
+                className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground"
+                key={highlight}
+              >
+                {highlight}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button asChild>
+              <Link href="/shop">Browse all products</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/">Back to homepage</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function getFallbackProduct(slug: string): FallbackProduct | null {
+  return fallbackProducts[slug] ?? null
 }
 
 const queryProductBySlug = async ({ slug }: { slug: string }) => {

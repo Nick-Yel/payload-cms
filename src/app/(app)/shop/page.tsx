@@ -2,7 +2,6 @@ import { Grid } from '@/components/Grid'
 import { ProductGridItem } from '@/components/ProductGridItem'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
-import React from 'react'
 
 export const metadata = {
   description: 'Search for products in the store.',
@@ -18,6 +17,9 @@ type Props = {
 export default async function ShopPage({ searchParams }: Props) {
   const { q: searchValue, sort, category } = await searchParams
   const payload = await getPayload({ config: configPromise })
+  const normalizedSearchValue = Array.isArray(searchValue) ? searchValue[0] : searchValue
+  const normalizedCategory = Array.isArray(category) ? category[0] : category
+  const normalizedSort = Array.isArray(sort) ? sort[0] : sort
 
   const products = await payload.find({
     collection: 'products',
@@ -30,8 +32,8 @@ export default async function ShopPage({ searchParams }: Props) {
       categories: true,
       priceInUSD: true,
     },
-    ...(sort ? { sort } : { sort: 'title' }),
-    ...(searchValue || category
+    ...(normalizedSort ? { sort: normalizedSort } : { sort: 'title' }),
+    ...(normalizedSearchValue || normalizedCategory
       ? {
           where: {
             and: [
@@ -40,29 +42,20 @@ export default async function ShopPage({ searchParams }: Props) {
                   equals: 'published',
                 },
               },
-              ...(searchValue
+              ...(normalizedSearchValue
                 ? [
                     {
-                      or: [
-                        {
-                          title: {
-                            like: searchValue,
-                          },
-                        },
-                        {
-                          description: {
-                            like: searchValue,
-                          },
-                        },
-                      ],
+                      title: {
+                        like: normalizedSearchValue,
+                      },
                     },
                   ]
                 : []),
-              ...(category
+              ...(normalizedCategory
                 ? [
                     {
                       categories: {
-                        contains: category,
+                        contains: normalizedCategory,
                       },
                     },
                   ]
@@ -77,16 +70,16 @@ export default async function ShopPage({ searchParams }: Props) {
 
   return (
     <div>
-      {searchValue ? (
+      {normalizedSearchValue ? (
         <p className="mb-4">
           {products.docs?.length === 0
             ? 'There are no products that match '
             : `Showing ${products.docs.length} ${resultsText} for `}
-          <span className="font-bold">&quot;{searchValue}&quot;</span>
+          <span className="font-bold">&quot;{normalizedSearchValue}&quot;</span>
         </p>
       ) : null}
 
-      {!searchValue && products.docs?.length === 0 && (
+      {!normalizedSearchValue && products.docs?.length === 0 && (
         <p className="mb-4">No products found. Please try different filters.</p>
       )}
 
